@@ -6,11 +6,15 @@
     "server": "cd server && npm run dev",
     "client": "cd client && npm run dev",
     "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,magenta\" \"npm run server\" \"npm run client\"",
-    "build:client": "cd client && npm run build",
+    "build:client": "node -e \"const fs = require('fs'); const { execSync } = require('child_process'); if (fs.existsSync('client')) { execSync('npm --prefix client run build', { stdio: 'inherit' }); } else { execSync('npm run build', { stdio: 'inherit' }); }\"",
     "build:server": "cd server && npm run build",
     "build": "npm run build:client && npm run build:server",
     "start": "cd server && npm start"
   },
+  "workspaces": [
+    "client",
+    "server"
+  ],
   "keywords": [
     "wedding",
     "photo-sharing",

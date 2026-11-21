@@ -1,8 +1,12 @@
 import { PublicConfig, AdminStats, WeddingSettings } from '../types';
 
-// Supports VITE_API_BASE_URL (e.g. https://your-backend.onrender.com/api) or defaults to /api
+// Supports VITE_API_BASE_URL (e.g. https://your-backend.onrender.com/api) or falls back to Render backend directly
 const envApiUrl = import.meta.env.VITE_API_BASE_URL;
-const API_BASE = envApiUrl ? envApiUrl.replace(/\/$/, '') : '/api';
+const API_BASE = envApiUrl
+  ? envApiUrl.replace(/\/$/, '')
+  : (typeof window !== 'undefined' && window.location.hostname === 'localhost'
+      ? 'http://localhost:5001/api'
+      : 'https://candid-uploads.onrender.com/api');
 
 // Helper for safe JSON parsing from fetch responses
 async function parseResponseJson(res: Response): Promise<any> {
@@ -11,7 +15,10 @@ async function parseResponseJson(res: Response): Promise<any> {
     return JSON.parse(text);
   } catch {
     if (text.includes('Protected by Vercel Authentication') || text.includes('sso-api')) {
-      throw new Error('Please use your public production domain (https://wedding-photos-7pvt.vercel.app)');
+      throw new Error('Please use your public production domain: https://wedding-photos-7pvt.vercel.app');
+    }
+    if (text.includes('<!DOCTYPE') || text.includes('<!doctype') || text.includes('<html')) {
+      throw new Error('Backend service is waking up from sleep. Please try again in 10-15 seconds.');
     }
     throw new Error(`Server response error (${res.status}): ${text.slice(0, 100) || res.statusText}`);
   }
