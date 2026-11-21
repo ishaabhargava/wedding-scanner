@@ -83,7 +83,10 @@ export const App: React.FC = () => {
     window.history.pushState({}, '', '/admin/print');
   };
 
-  const guestUrl = settings?.websiteUrl || window.location.origin;
+  const guestUrl =
+    settings?.websiteUrl?.includes('wedding-photos') && settings.websiteUrl.includes('.vercel.app')
+      ? 'https://wedding-photos-7pvt.vercel.app'
+      : settings?.websiteUrl || 'https://wedding-photos-7pvt.vercel.app';
 
   if (view === 'print-qr') {
     return (

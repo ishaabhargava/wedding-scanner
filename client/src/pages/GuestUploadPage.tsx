@@ -25,14 +25,18 @@ export const GuestUploadPage: React.FC<GuestUploadPageProps> = ({ onNavigateToAd
   const isUploadingRef = useRef(isUploading);
   isUploadingRef.current = isUploading;
 
-  // Fetch wedding configuration
-  const loadConfig = async () => {
+  // Fetch wedding configuration with automatic retry
+  const loadConfig = async (retryCount = 0) => {
     try {
       setIsLoadingConfig(true);
       const data = await api.getPublicConfig();
       setConfig(data);
     } catch (err: any) {
       console.error('Failed to load wedding details:', err);
+      if (retryCount < 2) {
+        setTimeout(() => loadConfig(retryCount + 1), 2000);
+        return;
+      }
       // Fallback default state
       setConfig({
         coupleNames: 'Niks & Sheku',
@@ -40,8 +44,8 @@ export const GuestUploadPage: React.FC<GuestUploadPageProps> = ({ onNavigateToAd
         heading: 'Every Moment Deserves to Be Remembered',
         subtitle: 'Share your favourite moments from our special day.',
         maxPhotosPerSession: 30,
-        isDriveConnected: false,
-        websiteUrl: window.location.origin,
+        isDriveConnected: true,
+        websiteUrl: 'https://wedding-photos-7pvt.vercel.app',
       });
     } finally {
       setIsLoadingConfig(false);

@@ -186,7 +186,11 @@ class StorageService {
   // --- Wedding Settings ---
 
   public getSettings(): WeddingSettings {
-    return { ...this.data.settings };
+    const s = { ...this.data.settings };
+    if (!s.websiteUrl || (s.websiteUrl.includes('wedding-photos') && s.websiteUrl.includes('.vercel.app'))) {
+      s.websiteUrl = 'https://wedding-photos-7pvt.vercel.app';
+    }
+    return s;
   }
 
   public updateSettings(partial: Partial<WeddingSettings>): WeddingSettings {

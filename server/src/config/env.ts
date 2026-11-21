@@ -33,7 +33,13 @@ export const config = {
   port: parseInt(cleanEnv(process.env.PORT, '5001'), 10),
   nodeEnv: cleanEnv(process.env.NODE_ENV, 'development'),
   isProduction: cleanEnv(process.env.NODE_ENV, 'development') === 'production',
-  frontendUrl: cleanEnv(process.env.FRONTEND_URL, 'http://localhost:3000'),
+  frontendUrl: (() => {
+    let url = cleanEnv(process.env.FRONTEND_URL, 'http://localhost:3000');
+    if (url.includes('wedding-photos') && url.includes('vercel.app')) {
+      url = 'https://wedding-photos-7pvt.vercel.app';
+    }
+    return url;
+  })(),
 
   // Google OAuth
   google: {
