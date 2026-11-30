@@ -51,10 +51,12 @@ export const config = {
     ),
     refreshToken: cleanEnv(process.env.GOOGLE_REFRESH_TOKEN, ''),
     defaultFolderId: cleanEnv(process.env.GOOGLE_DRIVE_FOLDER_ID, ''),
-    // drive.file is the least invasive scope that allows creating/managing files and folders created by the app
-    // We also support drive scope if organizer prefers to use existing folders
+    // drive.file is the least invasive scope (only accesses files/folders created by this app).
+    // Set GOOGLE_DRIVE_SCOPE=drive to access pre-existing folders created manually in Google Drive.
     scopes: [
-      'https://www.googleapis.com/auth/drive.file',
+      cleanEnv(process.env.GOOGLE_DRIVE_SCOPE, '') === 'drive'
+        ? 'https://www.googleapis.com/auth/drive'
+        : 'https://www.googleapis.com/auth/drive.file',
       'https://www.googleapis.com/auth/userinfo.email',
       'https://www.googleapis.com/auth/userinfo.profile',
     ],

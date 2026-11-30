@@ -66,6 +66,8 @@ const DEFAULT_SETTINGS: WeddingSettings = {
 class StorageService {
   private filePath: string;
   private data: AppData;
+  private runtimeFolderIdOverride?: string;
+  private runtimeFolderNameOverride?: string;
 
   constructor() {
     const dir = config.dataDir;
@@ -125,11 +127,26 @@ class StorageService {
     const raw = this.data.tokens;
     const decryptedRefresh = raw.refreshTokenEncrypted ? decrypt(raw.refreshTokenEncrypted) : undefined;
     const refreshToken = decryptedRefresh || config.google.refreshToken || undefined;
-    const destinationFolderId = raw.destinationFolderId || config.google.defaultFolderId || undefined;
-    const destinationFolderName = raw.destinationFolderName || 'Niks & Sheku - Wedding Photos';
+    const isAccessTokenExpired = Boolean(raw.expiryDate && raw.expiryDate <= Date.now());
+    const accessToken = !refreshToken && isAccessTokenExpired ? undefined : raw.accessToken;
+
+    // Priority: explicit runtime folder change in Admin UI > GOOGLE_DRIVE_FOLDER_ID env var > saved disk folder ID
+    const envFolderId = config.google.defaultFolderId || undefined;
+    const destinationFolderId = this.runtimeFolderIdOverride || envFolderId || raw.destinationFolderId || undefined;
+
+    let destinationFolderName: string;
+    if (this.runtimeFolderIdOverride && destinationFolderId === this.runtimeFolderIdOverride) {
+      destinationFolderName = this.runtimeFolderNameOverride || 'Wedding Photos';
+    } else if (raw.destinationFolderId && destinationFolderId === raw.destinationFolderId && raw.destinationFolderName) {
+      destinationFolderName = raw.destinationFolderName;
+    } else if (envFolderId && destinationFolderId === envFolderId) {
+      destinationFolderName = 'Configured Google Drive Folder';
+    } else {
+      destinationFolderName = raw.destinationFolderName || 'Niks & Sheku - Wedding Photos';
+    }
 
     return {
-      accessToken: raw.accessToken,
+      accessToken,
       refreshToken,
       expiryDate: raw.expiryDate,
       connectedEmail: raw.connectedEmail || (config.google.refreshToken ? 'Connected via Render Environment' : undefined),
@@ -170,6 +187,8 @@ class StorageService {
   }
 
   public setDestinationFolder(folderId: string, folderName?: string): void {
+    this.runtimeFolderIdOverride = folderId;
+    this.runtimeFolderNameOverride = folderName;
     this.data.tokens.destinationFolderId = folderId;
     if (folderName) {
       this.data.tokens.destinationFolderName = folderName;
@@ -178,13 +197,18 @@ class StorageService {
   }
 
   public clearTokens(): void {
+    this.runtimeFolderIdOverride = undefined;
+    this.runtimeFolderNameOverride = undefined;
     this.data.tokens = {};
     this.saveData();
   }
 
   public isDriveConnected(): boolean {
     const tokens = this.getTokens();
-    return Boolean(tokens.refreshToken || tokens.accessToken || config.google.refreshToken);
+    const hasValidAccessToken = Boolean(
+      tokens.accessToken && (!tokens.expiryDate || tokens.expiryDate > Date.now())
+    );
+    return Boolean(tokens.refreshToken || hasValidAccessToken);
   }
 
   // --- Wedding Settings ---

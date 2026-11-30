@@ -18,6 +18,12 @@ services:
         sync: false
       - key: GOOGLE_REDIRECT_URI
         sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: GOOGLE_DRIVE_FOLDER_ID
+        sync: false
+      - key: GOOGLE_DRIVE_SCOPE
+        sync: false
       - key: ADMIN_PASSWORD
         sync: false
       - key: JWT_SECRET

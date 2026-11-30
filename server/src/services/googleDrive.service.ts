@@ -92,23 +92,46 @@ export class GoogleDriveService {
   }
 
   /**
+   * Formats Google Drive folder lookup errors with actionable guidance on drive.file scope.
+   */
+  private formatFolderAccessError(folderId: string, err: any): string {
+    const status = err?.code || err?.response?.status;
+    const baseMsg = err?.message || 'Unable to access Google Drive folder.';
+    if (status === 404 || status === 403 || baseMsg.toLowerCase().includes('not found')) {
+      return (
+        `Folder "${folderId}" could not be accessed (${baseMsg}). ` +
+        `If you created this folder manually in Google Drive rather than through this app, ` +
+        `the default "drive.file" permission cannot access it. Either create/select a folder in the Admin Dashboard, ` +
+        `or set GOOGLE_DRIVE_SCOPE=drive in your environment and reconnect Google Drive.`
+      );
+    }
+    return baseMsg;
+  }
+
+  /**
    * Finds an existing folder in Google Drive or creates one if none exists.
    * Guarantees ONLY ONE single folder is used and prevents duplicate folder creation.
    */
   public async findOrCreateWeddingFolder(drive: any, folderName: string): Promise<{ id: string; name: string }> {
-    // 1. If an explicit GOOGLE_DRIVE_FOLDER_ID is set in environment, check and use it
+    // 1. If an explicit GOOGLE_DRIVE_FOLDER_ID is set in environment, verify and use it
     if (config.google.defaultFolderId) {
       try {
         const res = await drive.files.get({
           fileId: config.google.defaultFolderId,
-          fields: 'id, name, trashed',
+          fields: 'id, name, mimeType, trashed',
         });
-        if (!res.data.trashed) {
-          console.log(`Using configured environment folder ID: ${res.data.id} (${res.data.name})`);
-          return { id: res.data.id, name: res.data.name || folderName };
+        if (res.data.trashed) {
+          throw new Error(`Configured GOOGLE_DRIVE_FOLDER_ID (${config.google.defaultFolderId}) is in Google Drive Trash.`);
         }
-      } catch (err) {
-        console.warn('Configured GOOGLE_DRIVE_FOLDER_ID could not be accessed:', err);
+        if (res.data.mimeType !== 'application/vnd.google-apps.folder') {
+          throw new Error(`Configured GOOGLE_DRIVE_FOLDER_ID (${config.google.defaultFolderId}) is not a Google Drive folder.`);
+        }
+        console.log(`Using configured environment folder ID: ${res.data.id} (${res.data.name})`);
+        return { id: res.data.id, name: res.data.name || folderName };
+      } catch (err: any) {
+        const msg = this.formatFolderAccessError(config.google.defaultFolderId, err);
+        console.error('Configured GOOGLE_DRIVE_FOLDER_ID error:', msg);
+        throw new Error(msg);
       }
     }
 
@@ -258,9 +281,13 @@ export class GoogleDriveService {
       };
     } catch (error: any) {
       // Record failure log
-      const reason = error.message || 'Unknown Google Drive upload error';
+      const status = error?.code || error?.response?.status;
+      const reason =
+        status === 404 || status === 403
+          ? this.formatFolderAccessError(destinationFolderId, error)
+          : error.message || 'Unknown Google Drive upload error';
       storageService.recordUploadFailure(file.originalname, file.size, reason);
-      throw error;
+      throw new Error(reason);
     }
   }
 
@@ -289,7 +316,7 @@ export class GoogleDriveService {
       // Verify folder exists and get its metadata
       const folderRes = await drive.files.get({
         fileId: folderId,
-        fields: 'id, name, trashed, capabilities',
+        fields: 'id, name, mimeType, trashed, capabilities',
       });
 
       if (folderRes.data.trashed) {
@@ -301,6 +328,32 @@ export class GoogleDriveService {
         };
       }
 
+      if (folderRes.data.mimeType !== 'application/vnd.google-apps.folder') {
+        return {
+          success: false,
+          message: 'The configured GOOGLE_DRIVE_FOLDER_ID belongs to a file, not a Google Drive folder.',
+          email: tokens.connectedEmail,
+          folderId,
+        };
+      }
+
+      if (folderRes.data.capabilities?.canAddChildren === false) {
+        return {
+          success: false,
+          message: 'Connected Google account does not have permission to upload files into this folder.',
+          email: tokens.connectedEmail,
+          folderName: folderRes.data.name || tokens.destinationFolderName,
+          folderId,
+        };
+      }
+
+      if (folderRes.data.name) {
+        storageService.saveTokens({
+          destinationFolderId: folderRes.data.id || folderId,
+          destinationFolderName: folderRes.data.name,
+        });
+      }
+
       return {
         success: true,
         message: 'Successfully connected and verified write access to Google Drive folder.',
@@ -309,9 +362,11 @@ export class GoogleDriveService {
         folderId: folderRes.data.id || folderId,
       };
     } catch (err: any) {
+      const folderId = storageService.getTokens().destinationFolderId;
+      const detailed = folderId ? this.formatFolderAccessError(folderId, err) : (err.message || 'Unable to connect to Google Drive API.');
       return {
         success: false,
-        message: `Connection test failed: ${err.message || 'Unable to connect to Google Drive API.'}`,
+        message: `Connection test failed: ${detailed}`,
       };
     }
   }
@@ -334,10 +389,15 @@ export class GoogleDriveService {
     const cleanId = folderId.trim();
 
     // Verify folder exists
-    const response = await drive.files.get({
-      fileId: cleanId,
-      fields: 'id, name, mimeType, trashed',
-    });
+    let response;
+    try {
+      response = await drive.files.get({
+        fileId: cleanId,
+        fields: 'id, name, mimeType, trashed',
+      });
+    } catch (err: any) {
+      throw new Error(this.formatFolderAccessError(cleanId, err));
+    }
 
     if (response.data.trashed) {
       throw new Error('The specified folder is in the Trash.');
