@@ -24,6 +24,12 @@ async function parseResponseJson(res: Response): Promise<any> {
   }
 }
 
+function throwApiError(res: Response, data: any, fallback: string): never {
+  const err = new Error(data?.error || data?.message || fallback) as Error & { status?: number };
+  err.status = res.status;
+  throw err;
+}
+
 export const api = {
   // Public endpoints
   async getPublicConfig(): Promise<PublicConfig> {
@@ -121,7 +127,7 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await parseResponseJson(res);
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch dashboard statistics');
+    if (!res.ok) throwApiError(res, data, 'Failed to fetch dashboard statistics');
     return data.stats;
   },
 
@@ -130,7 +136,7 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await parseResponseJson(res);
-    if (!res.ok) throw new Error(data.error || 'Failed to fetch settings');
+    if (!res.ok) throwApiError(res, data, 'Failed to fetch settings');
     return data.settings;
   },
 
@@ -144,7 +150,7 @@ export const api = {
       body: JSON.stringify(settings),
     });
     const data = await parseResponseJson(res);
-    if (!res.ok) throw new Error(data.error || 'Failed to update settings');
+    if (!res.ok) throwApiError(res, data, 'Failed to update settings');
     return data.settings;
   },
 
@@ -153,7 +159,7 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await parseResponseJson(res);
-    if (!res.ok || !data.authUrl) throw new Error(data.error || 'Failed to initiate Google OAuth');
+    if (!res.ok || !data.authUrl) throwApiError(res, data, 'Failed to initiate Google OAuth');
     return data.authUrl;
   },
 
@@ -163,7 +169,7 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await parseResponseJson(res);
-    if (!res.ok) throw new Error(data.error || 'Failed to disconnect Google Drive');
+    if (!res.ok) throwApiError(res, data, 'Failed to disconnect Google Drive');
   },
 
   async testGoogleDrive(token: string): Promise<{ success: boolean; message: string; folderName?: string }> {
@@ -172,6 +178,7 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await parseResponseJson(res);
+    if (!res.ok) throwApiError(res, data, 'Connection test failed');
     return data;
   },
 
@@ -185,7 +192,7 @@ export const api = {
       body: JSON.stringify({ folderName }),
     });
     const data = await parseResponseJson(res);
-    if (!res.ok) throw new Error(data.error || 'Failed to create folder');
+    if (!res.ok) throwApiError(res, data, 'Failed to create folder');
     return data.folder;
   },
 
@@ -199,7 +206,7 @@ export const api = {
       body: JSON.stringify({ folderId }),
     });
     const data = await parseResponseJson(res);
-    if (!res.ok) throw new Error(data.error || 'Failed to set folder');
+    if (!res.ok) throwApiError(res, data, 'Failed to set folder');
     return data.folder;
   },
 
@@ -208,7 +215,7 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await parseResponseJson(res);
-    if (!res.ok) throw new Error(data.error || 'Failed to list Google Drive folders');
+    if (!res.ok) throwApiError(res, data, 'Failed to list Google Drive folders');
     return data.folders || [];
   },
 };

@@ -69,6 +69,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [formMaxPhotos, setFormMaxPhotos] = useState(30);
   const [formWebsiteUrl, setFormWebsiteUrl] = useState('');
 
+  const isAuthError = (err: any) =>
+    err?.status === 401 ||
+    /401|expired|invalid token|invalid authentication|unauthorized/i.test(err?.message || '');
+
   const loadData = async () => {
     try {
       setIsLoading(true);
@@ -86,7 +90,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       setFormMaxPhotos(fetchedSettings.maxPhotosPerSession || 35);
       setFormWebsiteUrl(fetchedSettings.websiteUrl || window.location.origin);
     } catch (err: any) {
-      if (err.message?.includes('401') || err.message?.includes('Invalid')) {
+      if (isAuthError(err)) {
         onLogout();
       } else {
         setFeedback({ type: 'error', message: err.message || 'Failed to load dashboard data.' });
@@ -118,6 +122,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const authUrl = await api.getGoogleAuthUrl(token);
       window.location.href = authUrl;
     } catch (err: any) {
+      if (isAuthError(err)) {
+        onLogout();
+        return;
+      }
       setFeedback({ type: 'error', message: err.message || 'Could not initiate Google OAuth.' });
     }
   };
@@ -133,6 +141,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       setFeedback({ type: 'success', message: 'Google Drive disconnected.' });
       loadData();
     } catch (err: any) {
+      if (isAuthError(err)) {
+        onLogout();
+        return;
+      }
       setFeedback({ type: 'error', message: err.message || 'Failed to disconnect.' });
     }
   };
@@ -145,6 +157,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       const res = await api.testGoogleDrive(token);
       setTestResult(res);
     } catch (err: any) {
+      if (isAuthError(err)) {
+        onLogout();
+        return;
+      }
       setTestResult({ success: false, message: err.message || 'Test failed' });
     } finally {
       setIsTestingDrive(false);
@@ -163,6 +179,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       setNewFolderName('');
       loadData();
     } catch (err: any) {
+      if (isAuthError(err)) {
+        onLogout();
+        return;
+      }
       setFeedback({ type: 'error', message: err.message || 'Failed to create folder.' });
     } finally {
       setIsFolderActionLoading(false);
@@ -181,6 +201,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       setExistingFolderId('');
       loadData();
     } catch (err: any) {
+      if (isAuthError(err)) {
+        onLogout();
+        return;
+      }
       setFeedback({ type: 'error', message: err.message || 'Failed to set folder ID.' });
     } finally {
       setIsFolderActionLoading(false);
@@ -203,6 +227,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       setSettings(updated);
       setFeedback({ type: 'success', message: 'Wedding settings updated successfully!' });
     } catch (err: any) {
+      if (isAuthError(err)) {
+        onLogout();
+        return;
+      }
       setFeedback({ type: 'error', message: err.message || 'Failed to save settings.' });
     } finally {
       setIsSaving(false);
