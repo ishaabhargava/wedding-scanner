@@ -123,16 +123,20 @@ class StorageService {
     destinationFolderName?: string;
   } {
     const raw = this.data.tokens;
-    const refreshToken = raw.refreshTokenEncrypted ? decrypt(raw.refreshTokenEncrypted) : undefined;
+    const decryptedRefresh = raw.refreshTokenEncrypted ? decrypt(raw.refreshTokenEncrypted) : undefined;
+    const refreshToken = decryptedRefresh || config.google.refreshToken || undefined;
+    const destinationFolderId = raw.destinationFolderId || config.google.defaultFolderId || undefined;
+    const destinationFolderName = raw.destinationFolderName || 'Niks & Sheku - Wedding Photos';
+
     return {
       accessToken: raw.accessToken,
       refreshToken,
       expiryDate: raw.expiryDate,
-      connectedEmail: raw.connectedEmail,
+      connectedEmail: raw.connectedEmail || (config.google.refreshToken ? 'Connected via Render Environment' : undefined),
       connectedName: raw.connectedName,
       connectedAt: raw.connectedAt,
-      destinationFolderId: raw.destinationFolderId || config.google.defaultFolderId,
-      destinationFolderName: raw.destinationFolderName,
+      destinationFolderId,
+      destinationFolderName,
     };
   }
 
@@ -180,7 +184,7 @@ class StorageService {
 
   public isDriveConnected(): boolean {
     const tokens = this.getTokens();
-    return Boolean(tokens.refreshToken || tokens.accessToken);
+    return Boolean(tokens.refreshToken || tokens.accessToken || config.google.refreshToken);
   }
 
   // --- Wedding Settings ---
@@ -238,15 +242,17 @@ class StorageService {
   }
 
   public getStats() {
+    const tokens = this.getTokens();
     return {
       totalPhotosUploaded: this.data.uploads.length,
       recentUploads: this.data.uploads.slice(0, 50),
       totalFailures: this.data.failures.length,
       recentFailures: this.data.failures.slice(0, 50),
       isDriveConnected: this.isDriveConnected(),
-      connectedEmail: this.data.tokens.connectedEmail,
-      destinationFolderId: this.data.tokens.destinationFolderId,
-      destinationFolderName: this.data.tokens.destinationFolderName,
+      connectedEmail: tokens.connectedEmail,
+      destinationFolderId: tokens.destinationFolderId,
+      destinationFolderName: tokens.destinationFolderName,
+      refreshToken: tokens.refreshToken,
     };
   }
 }

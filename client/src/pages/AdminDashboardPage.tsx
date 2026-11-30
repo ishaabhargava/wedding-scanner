@@ -15,6 +15,9 @@ import {
   Sliders,
   FileText,
   Unlink,
+  ShieldAlert,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { AdminNavbar } from '../components/AdminNavbar';
@@ -49,6 +52,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   // Test connection state
   const [isTestingDrive, setIsTestingDrive] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const handleCopy = (field: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(field);
+    setFeedback({ type: 'success', message: `Copied ${field} to clipboard!` });
+    setTimeout(() => setCopiedField(null), 3000);
+  };
 
   // Settings form state
   const [formCoupleNames, setFormCoupleNames] = useState('');
@@ -461,6 +472,79 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       <span>{testResult.message}</span>
                     </div>
                   )}
+
+                  {/* Permanent Connection Box (Render Free Tier Survival) */}
+                  <div className="mt-4 p-4 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-950 space-y-3">
+                    <div className="flex items-center space-x-2">
+                      <ShieldAlert className="w-5 h-5 text-amber-700 flex-shrink-0" />
+                      <h4 className="font-semibold text-sm text-amber-900">
+                        Prevent Disconnections (Render Free Tier Survival)
+                      </h4>
+                    </div>
+                    <p className="text-xs text-amber-800 leading-relaxed">
+                      Render's free tier sleeps after 15 minutes of inactivity, resetting server memory. To keep your Google Drive <strong>permanently connected 24/7</strong> so it never disconnects again, add these environment variables in your <strong>Render Dashboard → Environment</strong>:
+                    </p>
+                    <div className="space-y-2 text-xs">
+                      {stats.refreshToken && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-3 rounded-xl border border-amber-200 shadow-sm">
+                          <div className="min-w-0 flex-1">
+                            <span className="font-semibold text-charcoal-800 block text-[11px] uppercase tracking-wider">
+                              GOOGLE_REFRESH_TOKEN
+                            </span>
+                            <code className="text-amber-950 text-[11px] font-mono break-all block select-all">
+                              {stats.refreshToken}
+                            </code>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy('GOOGLE_REFRESH_TOKEN', stats.refreshToken || '')}
+                            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium text-xs whitespace-nowrap self-start sm:self-center transition-colors shadow-sm"
+                          >
+                            {copiedField === 'GOOGLE_REFRESH_TOKEN' ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-700" />
+                                <span>Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copy Token</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+                      {stats.destinationFolderId && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-3 rounded-xl border border-amber-200 shadow-sm">
+                          <div className="min-w-0 flex-1">
+                            <span className="font-semibold text-charcoal-800 block text-[11px] uppercase tracking-wider">
+                              GOOGLE_DRIVE_FOLDER_ID (Single Dedicated Folder)
+                            </span>
+                            <code className="text-amber-950 text-[11px] font-mono break-all block select-all">
+                              {stats.destinationFolderId}
+                            </code>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy('GOOGLE_DRIVE_FOLDER_ID', stats.destinationFolderId || '')}
+                            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium text-xs whitespace-nowrap self-start sm:self-center transition-colors shadow-sm"
+                          >
+                            {copiedField === 'GOOGLE_DRIVE_FOLDER_ID' ? (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-emerald-700" />
+                                <span>Copied!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" />
+                                <span>Copy Folder ID</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="border border-dashed border-gold-300 rounded-2xl p-6 sm:p-8 text-center bg-champagne-50/50 space-y-4">

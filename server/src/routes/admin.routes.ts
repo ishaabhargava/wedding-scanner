@@ -138,4 +138,17 @@ router.post('/set-folder', requireAdminAuth, async (req: Request, res: Response)
   }
 });
 
+/**
+ * GET /api/admin/list-folders
+ * List available folders in connected Google Drive account
+ */
+router.get('/list-folders', requireAdminAuth, async (_req: Request, res: Response) => {
+  try {
+    const folders = await googleDriveService.listExistingFolders();
+    res.json({ success: true, folders });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 export default router;

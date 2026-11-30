@@ -198,8 +198,17 @@ export const api = {
       },
       body: JSON.stringify({ folderId }),
     });
-    const data = await res.json();
+    const data = await parseResponseJson(res);
     if (!res.ok) throw new Error(data.error || 'Failed to set folder');
     return data.folder;
+  },
+
+  async listDriveFolders(token: string): Promise<{ id: string; name: string; createdTime?: string }[]> {
+    const res = await fetch(`${API_BASE}/admin/list-folders`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await parseResponseJson(res);
+    if (!res.ok) throw new Error(data.error || 'Failed to list Google Drive folders');
+    return data.folders || [];
   },
 };

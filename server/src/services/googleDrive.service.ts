@@ -59,44 +59,80 @@ export class GoogleDriveService {
       connectedName,
     });
 
-    // Check if destination folder already exists or create default one
-    const currentTokens = storageService.getTokens();
-    let folderId = currentTokens.destinationFolderId;
-    let folderName = currentTokens.destinationFolderName;
-
     const drive = google.drive({ version: 'v3', auth: oauth2Client });
+    const settings = storageService.getSettings();
+    const defaultFolderName = `${settings.coupleNames} - Wedding Photos`;
 
-    if (!folderId) {
-      const settings = storageService.getSettings();
-      const defaultFolderName = `${settings.coupleNames} - Wedding Photos`;
-      const createdFolder = await this.createFolderInternal(drive, defaultFolderName);
-      folderId = createdFolder.id;
-      folderName = createdFolder.name;
-      storageService.setDestinationFolder(folderId, folderName);
-    } else {
-      // Verify existing folder
+    // Guarantee that ONLY ONE folder is ever connected by searching existing folders first
+    const folder = await this.findOrCreateWeddingFolder(drive, defaultFolderName);
+
+    // Save tokens and single destination folder
+    storageService.saveTokens({
+      accessToken: tokens.access_token || undefined,
+      refreshToken: tokens.refresh_token || undefined,
+      expiryDate: tokens.expiry_date || undefined,
+      connectedEmail,
+      connectedName,
+      destinationFolderId: folder.id,
+      destinationFolderName: folder.name,
+    });
+
+    console.log('====================================================');
+    console.log('[PERMANENT SETUP] Google Drive Connected Successfully');
+    console.log(`Connected Email: ${connectedEmail}`);
+    console.log(`Single Destination Folder: ${folder.name} (${folder.id})`);
+    if (tokens.refresh_token) {
+      console.log(`GOOGLE_REFRESH_TOKEN: ${tokens.refresh_token}`);
+      console.log(`GOOGLE_DRIVE_FOLDER_ID: ${folder.id}`);
+      console.log('Add these to Render Environment Variables to stay permanently connected across restarts!');
+    }
+    console.log('====================================================');
+
+    return { email: connectedEmail, folderId: folder.id, folderName: folder.name };
+  }
+
+  /**
+   * Finds an existing folder in Google Drive or creates one if none exists.
+   * Guarantees ONLY ONE single folder is used and prevents duplicate folder creation.
+   */
+  public async findOrCreateWeddingFolder(drive: any, folderName: string): Promise<{ id: string; name: string }> {
+    // 1. If an explicit GOOGLE_DRIVE_FOLDER_ID is set in environment, check and use it
+    if (config.google.defaultFolderId) {
       try {
-        const folderMeta = await drive.files.get({
-          fileId: folderId,
+        const res = await drive.files.get({
+          fileId: config.google.defaultFolderId,
           fields: 'id, name, trashed',
         });
-        if (folderMeta.data.trashed) {
-          throw new Error('Configured folder is in trash');
+        if (!res.data.trashed) {
+          console.log(`Using configured environment folder ID: ${res.data.id} (${res.data.name})`);
+          return { id: res.data.id, name: res.data.name || folderName };
         }
-        folderName = folderMeta.data.name || 'Wedding Photos';
-        storageService.setDestinationFolder(folderId, folderName);
-      } catch {
-        // If not found or inaccessible, create new folder
-        const settings = storageService.getSettings();
-        const fallbackName = `${settings.coupleNames} - Wedding Photos`;
-        const createdFolder = await this.createFolderInternal(drive, fallbackName);
-        folderId = createdFolder.id;
-        folderName = createdFolder.name;
-        storageService.setDestinationFolder(folderId, folderName);
+      } catch (err) {
+        console.warn('Configured GOOGLE_DRIVE_FOLDER_ID could not be accessed:', err);
       }
     }
 
-    return { email: connectedEmail, folderId, folderName };
+    // 2. Search user's Google Drive for any existing folder with this name
+    try {
+      const escapedName = folderName.replace(/'/g, "\\'");
+      const searchRes = await drive.files.list({
+        q: `mimeType = 'application/vnd.google-apps.folder' and name = '${escapedName}' and trashed = false`,
+        fields: 'files(id, name, createdTime)',
+        orderBy: 'createdTime asc', // Always reuse the original (first created) folder
+        spaces: 'drive',
+      });
+
+      if (searchRes.data.files && searchRes.data.files.length > 0) {
+        const existing = searchRes.data.files[0];
+        console.log(`Found and reused existing single folder: "${existing.name}" (ID: ${existing.id})`);
+        return { id: existing.id, name: existing.name };
+      }
+    } catch (searchErr) {
+      console.warn('Error querying existing Google Drive folders:', searchErr);
+    }
+
+    // 3. Only create if no folder with this name exists at all
+    return await this.createFolderInternal(drive, folderName);
   }
 
   /**
@@ -314,6 +350,27 @@ export class GoogleDriveService {
     const folderName = response.data.name || 'Wedding Photos';
     storageService.setDestinationFolder(cleanId, folderName);
     return { id: cleanId, name: folderName };
+  }
+
+  /**
+   * List folders in Google Drive so organizer can inspect or select a specific folder.
+   */
+  public async listExistingFolders(): Promise<{ id: string; name: string; createdTime?: string }[]> {
+    const { drive } = await this.getAuthenticatedDriveClient();
+    const res = await drive.files.list({
+      q: `mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+      fields: 'files(id, name, createdTime)',
+      orderBy: 'createdTime desc',
+      pageSize: 20,
+      spaces: 'drive',
+    });
+
+    const files = res.data.files || [];
+    return files.map((f: any) => ({
+      id: f.id!,
+      name: f.name!,
+      createdTime: f.createdTime,
+    }));
   }
 
   /**

@@ -46,6 +46,7 @@ export interface AdminStats {
   connectedEmail?: string;
   destinationFolderId?: string;
   destinationFolderName?: string;
+  refreshToken?: string;
 }
 
 export interface WeddingSettings {

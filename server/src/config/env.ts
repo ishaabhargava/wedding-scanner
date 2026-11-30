@@ -49,6 +49,7 @@ export const config = {
       process.env.GOOGLE_REDIRECT_URI,
       'http://localhost:5001/api/auth/google/callback'
     ),
+    refreshToken: cleanEnv(process.env.GOOGLE_REFRESH_TOKEN, ''),
     defaultFolderId: cleanEnv(process.env.GOOGLE_DRIVE_FOLDER_ID, ''),
     // drive.file is the least invasive scope that allows creating/managing files and folders created by the app
     // We also support drive scope if organizer prefers to use existing folders
