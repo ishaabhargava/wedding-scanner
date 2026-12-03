@@ -139,7 +139,7 @@ export const GuestUploadPage: React.FC<GuestUploadPageProps> = ({ onNavigateToAd
   };
 
   // Upload single photo helper
-  const uploadPhotoItem = async (photo: SelectedPhoto): Promise<boolean> => {
+  const uploadPhotoItem = async (photo: SelectedPhoto): Promise<{ ok: boolean; error?: string }> => {
     // Update status to uploading
     setSelectedPhotos((prev) =>
       prev.map((p) => (p.id === photo.id ? { ...p, status: 'uploading', progress: 5 } : p))
@@ -159,16 +159,17 @@ export const GuestUploadPage: React.FC<GuestUploadPageProps> = ({ onNavigateToAd
             : p
         )
       );
-      return true;
+      return { ok: true };
     } catch (err: any) {
+      const errorMsg = err.message || 'Upload failed';
       setSelectedPhotos((prev) =>
         prev.map((p) =>
           p.id === photo.id
-            ? { ...p, status: 'error', progress: 0, error: err.message || 'Upload failed' }
+            ? { ...p, status: 'error', progress: 0, error: errorMsg }
             : p
         )
       );
-      return false;
+      return { ok: false, error: errorMsg };
     }
   };
 
@@ -201,6 +202,7 @@ export const GuestUploadPage: React.FC<GuestUploadPageProps> = ({ onNavigateToAd
     setIsUploading(true);
 
     let successCount = 0;
+    let firstError: string | undefined;
     const concurrency = 2; // Optimal concurrency for mobile connections
 
     // Queue processor
@@ -208,8 +210,12 @@ export const GuestUploadPage: React.FC<GuestUploadPageProps> = ({ onNavigateToAd
     const runWorker = async () => {
       while (currentIndex < itemsToUpload.length) {
         const item = itemsToUpload[currentIndex++];
-        const ok = await uploadPhotoItem(item);
-        if (ok) successCount++;
+        const result = await uploadPhotoItem(item);
+        if (result.ok) {
+          successCount++;
+        } else if (!firstError && result.error) {
+          firstError = result.error;
+        }
       }
     };
 
@@ -226,7 +232,11 @@ export const GuestUploadPage: React.FC<GuestUploadPageProps> = ({ onNavigateToAd
       setLastUploadedCount(successCount);
       setShowSuccessModal(true);
     } else {
-      setGeneralError('All uploads failed. Please check your internet connection and retry.');
+      setGeneralError(
+        firstError
+          ? `Upload failed: ${firstError}`
+          : 'All uploads failed. Please check your internet connection and retry.'
+      );
     }
   };
 
